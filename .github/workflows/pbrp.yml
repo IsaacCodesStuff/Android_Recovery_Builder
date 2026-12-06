@@ -1,0 +1,75 @@
+name: Build PitchBlack [WIP - Not Yet Validated]
+
+on:
+  workflow_dispatch:
+    inputs:
+      MANIFEST_BRANCH:
+        description: 'PBRP Manifest Branch (Android 12.1+)'
+        required: true
+        default: 'android-14.0'
+        type: choice
+        options:
+          - android-14.0
+          - android-12.1
+      DEVICE_TREE:
+        description: 'Device Tree Repository URL (https://...)'
+        required: true
+        type: string
+      DEVICE_TREE_BRANCH:
+        description: 'Device Tree Branch'
+        required: true
+        type: string
+      DEVICE_CODENAME:
+        description: 'Device Codename (PRODUCT_DEVICE)'
+        required: true
+        type: string
+      DEVICE_PATH:
+        description: 'Device Tree Path (e.g. device/oem/codename)'
+        required: true
+        type: string
+      BUILD_TARGET:
+        description: 'Build Target'
+        required: true
+        default: 'pbrp'
+        type: choice
+        options:
+          - pbrp
+          - recovery
+          - boot
+          - vendorboot
+      BUILD_VARIANT:
+        description: 'Build Variant'
+        required: true
+        default: 'eng'
+        type: choice
+        options:
+          - eng
+          - userdebug
+      USE_CCACHE:
+        description: 'Enable ccache'
+        required: false
+        default: true
+        type: boolean
+      PUBLISH_RELEASE:
+        description: 'Publish GitHub Release on success'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  pbrp:
+    uses: ./.github/workflows/_build-recovery.yml
+    with:
+      recovery_type: pbrp
+      manifest_branch: ${{ inputs.MANIFEST_BRANCH }}
+      device_tree: ${{ inputs.DEVICE_TREE }}
+      device_tree_branch: ${{ inputs.DEVICE_TREE_BRANCH }}
+      device_codename: ${{ inputs.DEVICE_CODENAME }}
+      device_path: ${{ inputs.DEVICE_PATH }}
+      build_target: ${{ inputs.BUILD_TARGET }}
+      build_variant: ${{ inputs.BUILD_VARIANT }}
+      use_ccache: ${{ inputs.USE_CCACHE }}
+      publish_release: ${{ inputs.PUBLISH_RELEASE }}

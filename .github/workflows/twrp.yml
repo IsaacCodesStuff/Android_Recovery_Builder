@@ -1,0 +1,138 @@
+name: Build TWRP
+
+on:
+  workflow_dispatch:
+    inputs:
+      MANIFEST_BRANCH:
+        description: 'TWRP Manifest Branch (Android 12.1+)'
+        required: true
+        default: 'twrp-14.1'
+        type: choice
+        options:
+          - twrp-14.1
+          - twrp-14
+          - twrp-12.1
+      DEVICE_TREE:
+        description: 'Device Tree Repository URL (https://...)'
+        required: true
+        type: string
+      DEVICE_TREE_BRANCH:
+        description: 'Device Tree Branch'
+        required: true
+        type: string
+      DEVICE_CODENAME:
+        description: 'Device Codename (PRODUCT_DEVICE)'
+        required: true
+        type: string
+      DEVICE_PATH:
+        description: 'Device Tree Path (e.g. device/oem/codename)'
+        required: true
+        type: string
+      BUILD_TARGET:
+        description: 'Build Target'
+        required: true
+        default: 'recovery'
+        type: choice
+        options:
+          - recovery
+          - boot
+          - vendorboot
+      BUILD_VARIANT:
+        description: 'Build Variant'
+        required: true
+        default: 'eng'
+        type: choice
+        options:
+          - eng
+          - userdebug
+      LUNCH_COMBO:
+        description: 'Optional explicit lunch combo (leave blank for auto-detection)'
+        required: false
+        default: ''
+        type: string
+      COMMON_TREE_URL:
+        description: 'Optional Common Tree URL'
+        required: false
+        default: ''
+        type: string
+      COMMON_TREE_BRANCH:
+        description: 'Optional Common Tree Branch'
+        required: false
+        default: ''
+        type: string
+      COMMON_PATH:
+        description: 'Optional Common Tree Path'
+        required: false
+        default: ''
+        type: string
+      KERNEL_TREE_URL:
+        description: 'Optional Kernel Tree URL'
+        required: false
+        default: ''
+        type: string
+      KERNEL_TREE_BRANCH:
+        description: 'Optional Kernel Tree Branch'
+        required: false
+        default: ''
+        type: string
+      KERNEL_PATH:
+        description: 'Optional Kernel Tree Path'
+        required: false
+        default: ''
+        type: string
+      EXTERNAL_TREE_MODE:
+        description: 'Optional External Tree Mode'
+        required: true
+        default: 'supplement'
+        type: choice
+        options:
+          - supplement
+          - override
+      USE_CCACHE:
+        description: 'Enable ccache'
+        required: false
+        default: true
+        type: boolean
+      PUBLISH_RELEASE:
+        description: 'Publish GitHub Release on success'
+        required: false
+        default: false
+        type: boolean
+      RUN_LDCHECK:
+        description: 'Run tools/ldcheck on built recovery/root'
+        required: false
+        default: false
+        type: boolean
+      LDCHECK_PATH:
+        description: 'Relative path inside recovery/root for ldcheck'
+        required: false
+        default: 'system/bin/qseecomd'
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  twrp:
+    uses: ./.github/workflows/_build-recovery.yml
+    with:
+      recovery_type: twrp
+      manifest_branch: ${{ inputs.MANIFEST_BRANCH }}
+      device_tree: ${{ inputs.DEVICE_TREE }}
+      device_tree_branch: ${{ inputs.DEVICE_TREE_BRANCH }}
+      device_codename: ${{ inputs.DEVICE_CODENAME }}
+      device_path: ${{ inputs.DEVICE_PATH }}
+      build_target: ${{ inputs.BUILD_TARGET }}
+      build_variant: ${{ inputs.BUILD_VARIANT }}
+      lunch_combo: ${{ inputs.LUNCH_COMBO }}
+      common_tree_url: ${{ inputs.COMMON_TREE_URL }}
+      common_tree_branch: ${{ inputs.COMMON_TREE_BRANCH }}
+      common_path: ${{ inputs.COMMON_PATH }}
+      kernel_tree_url: ${{ inputs.KERNEL_TREE_URL }}
+      kernel_tree_branch: ${{ inputs.KERNEL_TREE_BRANCH }}
+      kernel_path: ${{ inputs.KERNEL_PATH }}
+      external_tree_mode: ${{ inputs.EXTERNAL_TREE_MODE }}
+      use_ccache: ${{ inputs.USE_CCACHE }}
+      publish_release: ${{ inputs.PUBLISH_RELEASE }}
+      run_ldcheck: ${{ inputs.RUN_LDCHECK }}
+      ldcheck_path: ${{ inputs.LDCHECK_PATH }}

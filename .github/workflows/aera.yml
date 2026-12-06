@@ -1,0 +1,77 @@
+name: Build AERA [WIP - Not Yet Validated]
+
+on:
+  workflow_dispatch:
+    inputs:
+      MANIFEST_BRANCH:
+        description: 'AERA Manifest Branch (aera-16.0 verified; others pending)'
+        required: true
+        default: 'aera-16.0'
+        type: choice
+        options:
+          - aera-16.0
+      DEVICE_TREE:
+        description: 'Device Tree Repository URL (https://...)'
+        required: true
+        type: string
+      DEVICE_TREE_BRANCH:
+        description: 'Device Tree Branch'
+        required: true
+        type: string
+      DEVICE_CODENAME:
+        description: 'Device Codename (AERA_BUILD_DEVICE)'
+        required: true
+        type: string
+      DEVICE_PATH:
+        description: 'Device Tree Path (e.g. device/oem/codename)'
+        required: true
+        type: string
+      BUILD_TARGET:
+        description: 'Build Target'
+        required: true
+        default: 'recovery'
+        type: choice
+        options:
+          - recovery
+      BUILD_VARIANT:
+        description: 'Build Variant'
+        required: true
+        default: 'eng'
+        type: choice
+        options:
+          - eng
+          - userdebug
+      LUNCH_COMBO:
+        description: 'Optional explicit lunch combo (e.g. twrp_<device>-bp2a-eng)'
+        required: false
+        default: ''
+        type: string
+      USE_CCACHE:
+        description: 'Enable ccache'
+        required: false
+        default: true
+        type: boolean
+      PUBLISH_RELEASE:
+        description: 'Publish GitHub Release on success'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  aera:
+    uses: ./.github/workflows/_build-recovery.yml
+    with:
+      recovery_type: aera
+      manifest_branch: ${{ inputs.MANIFEST_BRANCH }}
+      device_tree: ${{ inputs.DEVICE_TREE }}
+      device_tree_branch: ${{ inputs.DEVICE_TREE_BRANCH }}
+      device_codename: ${{ inputs.DEVICE_CODENAME }}
+      device_path: ${{ inputs.DEVICE_PATH }}
+      build_target: ${{ inputs.BUILD_TARGET }}
+      build_variant: ${{ inputs.BUILD_VARIANT }}
+      lunch_combo: ${{ inputs.LUNCH_COMBO }}
+      use_ccache: ${{ inputs.USE_CCACHE }}
+      publish_release: ${{ inputs.PUBLISH_RELEASE }}
