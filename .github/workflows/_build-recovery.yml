@@ -221,7 +221,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload Build Artifacts
-        uses: actions/upload-artifact@65462800fd760344b1a7b4382951275a0abb4800 # v4.4.0
+        uses: actions/upload-artifact@50769540e7f4bd5e21e526ee35c689e35e0d6874 # v4.4.0
         with:
           name: ${{ steps.meta.outputs.artifact_name }}
           path: ${{ env.STAGING_DIR }}/*
@@ -270,7 +270,7 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@c062e08bd532515e078ce0c47b60fcd13b41d618 # v2.2.0
+        uses: softprops/action-gh-release@7b4da11513bf3f43f9999e90eabced41ab8bb048 # v2.2.0
         with:
           tag_name: ${{ env.RELEASE_TAG }}
           name: ${{ env.RELEASE_TITLE }}
