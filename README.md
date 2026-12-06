@@ -33,12 +33,14 @@ A modular GitHub Actions build system for modern Android custom recoveries (**An
    - `DEVICE_PATH`: Relative path (e.g., `device/xiaomi/beryllium`)
    - `BUILD_TARGET`: `recovery`, `boot`, or `vendorboot`
    - `BUILD_VARIANT`: `eng` or `userdebug`
-3. **Optional External Common / Kernel Trees:**
-   - By default, upstream `twrp.dependencies` / `omni.dependencies` declarations in the device tree are respected.
+3. **Device-Tree & Optional External Dependencies:**
+   - Upstream `twrp.dependencies` and `omni.dependencies` JSON arrays in the device tree are parsed and validated before optional external trees and before `lunch`.
+   - Supported fields: `repository` (direct `https://` URL or repo path), `target_path`, `revision` (preferred) with `branch` fallback (or `MANIFEST_BRANCH` if neither is set), and `remote` (resolved against `.repo/manifest.xml` / included manifests, plus `github` and `gitlab` shorthands).
+   - Malformed JSON/XML, unresolved or duplicate remotes, duplicate `target_path` entries, path traversal, symlink escapes, non-HTTPS URLs, and conflicting repositories cause an immediate error.
    - To supply an external common or kernel tree, fill all three fields (`*_URL`, `*_BRANCH`, `*_PATH`).
    - `EXTERNAL_TREE_MODE`:
-     - `supplement` (default): Fails if a different repository already occupies the target path.
-     - `override`: Explicitly replaces an existing repository at the target path.
+     - `supplement` (default): Fails if a different repository or non-Git directory already occupies the target path; skips cloning if the existing Git worktree (`.git` dir or `.git` file, including detached HEAD) already matches.
+     - `override`: Explicitly replaces an existing repository at the target path after validation.
 4. **Optional Diagnostics (`RUN_LDCHECK`):**
    - Enable `RUN_LDCHECK` and set `LDCHECK_PATH` (default `system/bin/qseecomd`) to inspect missing `.so` dependencies in `recovery/root`.
 
