@@ -1,0 +1,274 @@
+name: Build Recovery (Reusable)
+
+on:
+  workflow_call:
+    inputs:
+      recovery_type:
+        description: 'Recovery backend identifier (twrp, ofrp, shrp, pbrp, aera)'
+        required: true
+        type: string
+      manifest_branch:
+        description: 'Upstream manifest branch'
+        required: true
+        type: string
+      device_tree:
+        description: 'Device tree HTTPS repository URL'
+        required: true
+        type: string
+      device_tree_branch:
+        description: 'Device tree branch'
+        required: true
+        type: string
+      device_codename:
+        description: 'Device codename (PRODUCT_DEVICE)'
+        required: true
+        type: string
+      device_path:
+        description: 'Device tree path (e.g. device/oem/codename)'
+        required: true
+        type: string
+      build_target:
+        description: 'Build target (recovery, boot, vendorboot, pbrp)'
+        required: true
+        type: string
+      build_variant:
+        description: 'Build variant (eng or userdebug)'
+        required: false
+        default: 'eng'
+        type: string
+      lunch_combo:
+        description: 'Optional explicit lunch combination'
+        required: false
+        default: ''
+        type: string
+      common_tree_url:
+        description: 'Optional common tree HTTPS repository URL'
+        required: false
+        default: ''
+        type: string
+      common_tree_branch:
+        description: 'Optional common tree branch'
+        required: false
+        default: ''
+        type: string
+      common_path:
+        description: 'Optional common tree path'
+        required: false
+        default: ''
+        type: string
+      kernel_tree_url:
+        description: 'Optional kernel tree HTTPS repository URL'
+        required: false
+        default: ''
+        type: string
+      kernel_tree_branch:
+        description: 'Optional kernel tree branch'
+        required: false
+        default: ''
+        type: string
+      kernel_path:
+        description: 'Optional kernel tree path'
+        required: false
+        default: ''
+        type: string
+      external_tree_mode:
+        description: 'External tree handling mode (supplement or override)'
+        required: false
+        default: 'supplement'
+        type: string
+      use_ccache:
+        description: 'Enable ccache'
+        required: false
+        default: true
+        type: boolean
+      publish_release:
+        description: 'Publish a GitHub Release on success'
+        required: false
+        default: false
+        type: boolean
+      run_ldcheck:
+        description: 'Run tools/ldcheck on recovery/root binary'
+        required: false
+        default: false
+        type: boolean
+      ldcheck_path:
+        description: 'Relative path inside recovery/root for ldcheck'
+        required: false
+        default: 'system/bin/qseecomd'
+        type: string
+    outputs:
+      build_ok:
+        description: 'Whether the build and artifact validation succeeded'
+        value: ${{ jobs.build.outputs.build_ok }}
+      artifact_name:
+        description: 'Uploaded workflow artifact name'
+        value: ${{ jobs.build.outputs.artifact_name }}
+      device_commit:
+        description: 'Device tree commit SHA'
+        value: ${{ jobs.build.outputs.device_commit }}
+
+concurrency:
+  group: ${{ inputs.recovery_type }}-${{ inputs.device_codename }}-${{ inputs.manifest_branch }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build ${{ inputs.recovery_type }} (${{ inputs.device_codename }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    permissions:
+      contents: read
+    outputs:
+      build_ok: ${{ steps.meta.outputs.build_ok }}
+      artifact_name: ${{ steps.meta.outputs.artifact_name }}
+      device_commit: ${{ steps.meta.outputs.device_commit }}
+    env:
+      RECOVERY_TYPE: ${{ inputs.recovery_type }}
+      MANIFEST_BRANCH: ${{ inputs.manifest_branch }}
+      DEVICE_TREE: ${{ inputs.device_tree }}
+      DEVICE_TREE_BRANCH: ${{ inputs.device_tree_branch }}
+      DEVICE_CODENAME: ${{ inputs.device_codename }}
+      DEVICE_PATH: ${{ inputs.device_path }}
+      BUILD_TARGET: ${{ inputs.build_target }}
+      BUILD_VARIANT: ${{ inputs.build_variant }}
+      LUNCH_COMBO: ${{ inputs.lunch_combo }}
+      COMMON_TREE_URL: ${{ inputs.common_tree_url }}
+      COMMON_TREE_BRANCH: ${{ inputs.common_tree_branch }}
+      COMMON_PATH: ${{ inputs.common_path }}
+      KERNEL_TREE_URL: ${{ inputs.kernel_tree_url }}
+      KERNEL_TREE_BRANCH: ${{ inputs.kernel_tree_branch }}
+      KERNEL_PATH: ${{ inputs.kernel_path }}
+      EXTERNAL_TREE_MODE: ${{ inputs.external_tree_mode }}
+      USE_CCACHE: ${{ inputs.use_ccache }}
+      RUN_LDCHECK: ${{ inputs.run_ldcheck }}
+      LDCHECK_PATH: ${{ inputs.ldcheck_path }}
+      BUILD_ROOT: ${{ runner.temp }}/recovery-build
+      STAGING_DIR: ${{ runner.temp }}/artifacts
+
+    steps:
+      - name: Checkout Builder Repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Validate Inputs
+        run: bash "${GITHUB_WORKSPACE}/scripts/common/validate.sh"
+
+      - name: Free Runner Disk Space
+        run: |
+          set -euo pipefail
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h
+
+      - name: Configure Swap Space
+        uses: pierotofy/set-swap-space@49819abfb41bd9b44fb781159c033dba90353a7c # v1.0
+        with:
+          swap-size-gb: 16
+
+      - name: Setup ccache
+        if: inputs.use_ccache
+        uses: hendrikmuhs/ccache-action@ca3acd2731eef11f1572ccb126356c2f9298d35e # v1.2.9
+        with:
+          key: ccache-${{ inputs.recovery_type }}-${{ inputs.manifest_branch }}-${{ inputs.device_codename }}
+          restore-keys: |
+            ccache-${{ inputs.recovery_type }}-${{ inputs.manifest_branch }}-
+          max-size: "10G"
+
+      - name: Setup Ubuntu 24.04 Build Environment
+        run: bash "${GITHUB_WORKSPACE}/scripts/common/setup-env.sh"
+
+      - name: Build Recovery
+        run: bash "${GITHUB_WORKSPACE}/scripts/recoveries/${RECOVERY_TYPE}.sh"
+
+      - name: Collect and Verify Artifacts
+        run: bash "${GITHUB_WORKSPACE}/scripts/common/collect-artifacts.sh"
+
+      - name: Run LDCheck (Optional)
+        if: inputs.run_ldcheck
+        env:
+          REPO_ROOT: ${{ github.workspace }}
+        run: bash "${GITHUB_WORKSPACE}/scripts/common/run-ldcheck.sh"
+
+      - name: Prepare Artifact Metadata
+        id: meta
+        run: |
+          set -euo pipefail
+          build_date="$(TZ=UTC date +%Y%m%d)"
+          artifact_name="${RECOVERY_TYPE}-${DEVICE_CODENAME}-${MANIFEST_BRANCH}-${build_date}-${GITHUB_RUN_NUMBER}"
+          echo "build_date=${build_date}" >> "$GITHUB_ENV"
+          echo "artifact_name=${artifact_name}" >> "$GITHUB_OUTPUT"
+          echo "device_commit=${DEVICE_COMMIT_ID:-unknown}" >> "$GITHUB_OUTPUT"
+          echo "build_ok=true" >> "$GITHUB_OUTPUT"
+
+          {
+            echo "### Build Summary"
+            echo "- **Recovery:** \`${RECOVERY_TYPE}\`"
+            echo "- **Branch:** \`${MANIFEST_BRANCH}\`"
+            echo "- **Device:** \`${DEVICE_CODENAME}\`"
+            echo "- **Target / Variant:** \`${BUILD_TARGET}\` / \`${BUILD_VARIANT}\`"
+            echo "- **Device Commit:** \`${DEVICE_COMMIT_ID:-unknown}\`"
+            echo ""
+            echo "#### SHA-256 Checksums"
+            echo '```'
+            cat "${STAGING_DIR}/SHA256SUMS.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Build Artifacts
+        uses: actions/upload-artifact@65462800fd760344b1a7b4382951275a0abb4800 # v4.4.0
+        with:
+          name: ${{ steps.meta.outputs.artifact_name }}
+          path: ${{ env.STAGING_DIR }}/*
+          retention-days: 14
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    if: success() && inputs.publish_release && needs.build.outputs.build_ok == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      RECOVERY_TYPE: ${{ inputs.recovery_type }}
+      DEVICE_CODENAME: ${{ inputs.device_codename }}
+      MANIFEST_BRANCH: ${{ inputs.manifest_branch }}
+      BUILD_TARGET: ${{ inputs.build_target }}
+      BUILD_VARIANT: ${{ inputs.build_variant }}
+      DEVICE_TREE: ${{ inputs.device_tree }}
+      DEVICE_TREE_BRANCH: ${{ inputs.device_tree_branch }}
+      DEVICE_COMMIT: ${{ needs.build.outputs.device_commit }}
+      RELEASE_ASSETS_DIR: ${{ runner.temp }}/release-assets
+
+    steps:
+      - name: Download Verified Build Artifacts
+        uses: actions/download-artifact@fa0a91b85d4f404e444e00e005971372dc801d16 # v4.1.8
+        with:
+          name: ${{ needs.build.outputs.artifact_name }}
+          path: ${{ env.RELEASE_ASSETS_DIR }}
+
+      - name: Verify Downloaded Assets
+        run: |
+          set -euo pipefail
+          cd "$RELEASE_ASSETS_DIR"
+          test -s SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          echo "RELEASE_TITLE=${RECOVERY_TYPE^^} for ${DEVICE_CODENAME} (${MANIFEST_BRANCH})" >> "$GITHUB_ENV"
+          echo "RELEASE_TAG=${RECOVERY_TYPE}-${DEVICE_CODENAME}-${GITHUB_RUN_ID}" >> "$GITHUB_ENV"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@c062e08bd532515e078ce0c47b60fcd13b41d618 # v2.2.0
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: ${{ env.RELEASE_TITLE }}
+          prerelease: false
+          files: ${{ env.RELEASE_ASSETS_DIR }}/*
+          body: |
+            ## Build Information
+            - **Recovery:** `${{ inputs.recovery_type }}`
+            - **Manifest Branch:** `${{ inputs.manifest_branch }}`
+            - **Device Codename:** `${{ inputs.device_codename }}`
+            - **Build Target:** `${{ inputs.build_target }}` (`${{ inputs.build_variant }}`)
+            - **Device Tree:** ${{ inputs.device_tree }} (`${{ inputs.device_tree_branch }}`)
+            - **Device Commit:** `${{ needs.build.outputs.device_commit }}`
+
+            Verify asset integrity using the attached `SHA256SUMS.txt`.
