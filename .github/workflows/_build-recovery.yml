@@ -165,9 +165,47 @@ jobs:
           df -h
 
       - name: Configure Swap Space
-        uses: pierotofy/set-swap-space@49819abfb41bd9b44fb781159c033dba90353a7c # v1.0
-        with:
-          swap-size-gb: 16
+        env:
+          SWAP_SIZE_GB: '16'
+        run: |
+          set -euo pipefail
+          active_swap="$(swapon --show=NAME --noheadings 2>/dev/null || true)"
+          if [[ -n "$active_swap" ]]; then
+            echo "Existing swap already active; leaving unchanged:"
+            swapon --show
+            grep -E '^(MemTotal|SwapTotal|SwapFree):' /proc/meminfo
+            exit 0
+          fi
+
+          if [[ ! "$SWAP_SIZE_GB" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::SWAP_SIZE_GB must be a positive integer (got: '$SWAP_SIZE_GB')." >&2
+            exit 1
+          fi
+
+          swap_file="${RUNNER_TEMP}/swapfile"
+          sudo rm -f "$swap_file"
+          if ! sudo fallocate -l "${SWAP_SIZE_GB}G" "$swap_file"; then
+            echo "::warning::fallocate failed; falling back to dd for ${SWAP_SIZE_GB} GiB swap file."
+            sudo dd if=/dev/zero of="$swap_file" bs=1M count="$((SWAP_SIZE_GB * 1024))" status=none
+          fi
+          sudo chmod 0600 "$swap_file"
+          sudo mkswap "$swap_file"
+          sudo swapon "$swap_file"
+
+          if ! swapon --show=NAME --noheadings | grep -qF "$swap_file"; then
+            echo "::error::Swap file '$swap_file' failed to activate." >&2
+            exit 1
+          fi
+
+          swap_total_kb="$(awk '/^SwapTotal:/ { print $2 }' /proc/meminfo)"
+          if [[ -z "$swap_total_kb" || "$swap_total_kb" -le 0 ]]; then
+            echo "::error::SwapTotal in /proc/meminfo is not positive after swapon." >&2
+            exit 1
+          fi
+
+          echo "Swap initialized (${SWAP_SIZE_GB} GiB at ${swap_file}):"
+          swapon --show
+          grep -E '^(MemTotal|SwapTotal|SwapFree):' /proc/meminfo
 
       - name: Setup ccache
         if: inputs.use_ccache
